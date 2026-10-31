@@ -20,7 +20,11 @@ static int slhs_resp_process(nml_http_sv_conn *c)
 		c->ssl.data_sent = 0;
 	}
 
-	FF_ASSERT(!c->input.len);
+	if (c->input.len) {
+		ffiovec_set(&c->send.iov[0], c->input.ptr, c->input.len);
+		c->send.iov_n = 1;
+		c->input.len = 0;
+	}
 
 	if (c->ssl.out_data.len) {
 
