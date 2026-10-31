@@ -9,6 +9,7 @@ struct nml_dns_server {
 	struct nml_dns_server_conf *conf;
 	struct nml_wrk *wrk;
 	nml_udp_listener *ls;
+	uint conn_id;
 };
 
 nml_dns_server* nml_dns_server_create()
@@ -55,7 +56,6 @@ static void sv_conf_init(struct nml_dns_server_conf *conf)
 	conf->server.max_connections = 10000;
 	conf->server.events_num = 1024;
 	conf->server.timer_interval_msec = 100;
-	conf->server.conn_id_counter = &conf->server._conn_id_counter_default;
 
 	conf->hosts.rewrite_ttl = 60;
 	conf->hosts.block_ttl = 60;
@@ -79,6 +79,8 @@ int nml_dns_server_conf(nml_dns_server *s, struct nml_dns_server_conf *conf)
 		return -1;
 
 	s->conf = conf;
+	if (!s->conf.server.conn_id_counter)
+		s->conf.server.conn_id_counter = &s->conn_id;
 
 	s->wrk = s->conf->server.wif->create(&s->conf->core);
 

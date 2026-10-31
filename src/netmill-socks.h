@@ -28,7 +28,6 @@ struct nml_socks_server_conf {
 		uint	events_num;
 		uint	fdlimit_timeout_sec;
 		uint	timer_interval_msec;
-		uint	_conn_id_counter_default;
 		uint*	conn_id_counter;
 		uint	listen_backlog;
 		uint	reuse_port :1;

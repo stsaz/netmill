@@ -38,7 +38,6 @@ struct nml_dns_server_conf {
 		uint	max_connections;
 		uint	events_num;
 		uint	timer_interval_msec;
-		uint	_conn_id_counter_default;
 		uint*	conn_id_counter;
 		u_char	polling_mode;
 		uint	reuse_port :1;

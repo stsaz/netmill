@@ -8,6 +8,7 @@ struct nml_socks_server {
 	struct nml_socks_server_conf conf;
 	nml_wrk *wrk;
 	nml_tcp_listener *ls;
+	uint conn_id;
 };
 
 nml_socks_server* nml_socks_server_create()
@@ -59,7 +60,6 @@ static void sksv_conf_init(struct nml_socks_server_conf *conf)
 	conf->server.fdlimit_timeout_sec = 10;
 	conf->server.timer_interval_msec = 250;
 	conf->server.max_connections = 10000;
-	conf->server.conn_id_counter = &conf->server._conn_id_counter_default;
 	conf->server.listen_backlog = SOMAXCONN;
 
 	conf->connect_timeout_sec = 10;
@@ -108,6 +108,8 @@ int nml_socks_server_conf(nml_socks_server *s, struct nml_socks_server_conf *con
 	NML_ASSERT(conf->server.lsif);
 
 	s->conf = *conf;
+	if (!s->conf.server.conn_id_counter)
+		s->conf.server.conn_id_counter = &s->conn_id;
 
 	s->conf.on_complete = sksv_on_complete;
 	if (!s->conf.boss
