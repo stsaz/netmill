@@ -242,7 +242,7 @@ static struct nml_ssl_ctx* dns_sv_ssl_prepare(struct dns_sv_exe *dx)
 	scc->cert_file = dx->cert_key_file;
 	scc->pkey_file = dx->cert_key_file;
 	scc->allowed_protocols = FFSSL_PROTO_TLS13;
-
+	scc->use_server_cipher = 1;
 	scc->verify_depth = ~0U;
 
 	sc->log_level = exe->log_level;

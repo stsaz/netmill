@@ -248,6 +248,7 @@ static int ssl_prepare(struct http_sv_exe *sx)
 	scc->cert_file = sx->cert_key_file;
 	scc->pkey_file = sx->cert_key_file;
 	// scc->allowed_protocols = FFSSL_PROTO_TLS13;
+	scc->use_server_cipher = 1;
 
 	sc->log_level = exe->log_level;
 	sc->log_obj = NULL;
