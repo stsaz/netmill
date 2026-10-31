@@ -62,9 +62,7 @@ enum FFSSL_SRVNAME {
 typedef int (*ffssl_tls_srvname_cb)(ffssl_conn *ssl, int *ad, void *arg, void *udata);
 
 enum FFSSL_PROTO {
-	FFSSL_PROTO_DEFAULT = 0, // all TLS
-	FFSSL_PROTO_TLS1 = 1,
-	FFSSL_PROTO_TLS11 = 2,
+	FFSSL_PROTO_DEFAULT = 0, // TLS1.2 + TLS1.3
 	FFSSL_PROTO_TLS12 = 4,
 	FFSSL_PROTO_TLS13 = 8,
 };
@@ -86,7 +84,7 @@ struct ffssl_ctx_conf {
 	const char		*CA_file, *CA_path; // NULL: load default CA
 	const char		*client_CA_file;
 
-	char *ciphers; // ciphers separated by ':'
+	char *ciphers; // TLSv1.2 ciphers separated by ':'
 	char *ciphers_tls13; // TLSv1.3 ciphersuites separated by ':'
 	uint use_server_cipher :1;
 

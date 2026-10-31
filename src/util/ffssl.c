@@ -4,18 +4,60 @@
 typedef unsigned int uint;
 #include "ssl.h"
 #include <ffsys/error.h>
+#include <ffbase/cpuid.h>
 #include <openssl/ssl.h>
 #include <openssl/err.h>
 
 #define BUF_RECV_MIN  1500 // minimum buffer size for recv()
 
-// Disable weak ciphers or those offering no encryption (eNULL) and no authentication (aNULL)
-#define CIPHERS_DEFAULT  "!aNULL:!eNULL:!EXP:!MD5:HIGH"
+// Legacy (no forward-secrecy), AEAD. Note: deprecated by RFC-10015.
+#define CIPHERS_TLS12_DEF_LEGACY  ":AES128-GCM-SHA256" ":AES256-GCM-SHA384"
+
+// Default ciphers (modern); based on Chrome.
+// Note: ChaCha is faster than AES in software.
+static const char CIPHERS_TLS12_DEF[] =
+	// AES
+	"ECDHE-ECDSA-AES128-GCM-SHA256"
+	":ECDHE-RSA-AES128-GCM-SHA256"
+	":ECDHE-ECDSA-AES256-GCM-SHA384"
+	":ECDHE-RSA-AES256-GCM-SHA384"
+	// ChaCha
+	":ECDHE-ECDSA-CHACHA20-POLY1305"
+	":ECDHE-RSA-CHACHA20-POLY1305"
+	CIPHERS_TLS12_DEF_LEGACY;
+static const char CIPHERS_TLS12_DEF_NOHW[] =
+	// ChaCha
+	"ECDHE-ECDSA-CHACHA20-POLY1305"
+	":ECDHE-RSA-CHACHA20-POLY1305"
+	// AES
+	":ECDHE-ECDSA-AES128-GCM-SHA256"
+	":ECDHE-RSA-AES128-GCM-SHA256"
+	":ECDHE-ECDSA-AES256-GCM-SHA384"
+	":ECDHE-RSA-AES256-GCM-SHA384"
+	CIPHERS_TLS12_DEF_LEGACY;
+static const char CIPHERS_TLS13_DEF[] =
+	"TLS_AES_128_GCM_SHA256"
+	":TLS_AES_256_GCM_SHA384"
+	":TLS_CHACHA20_POLY1305_SHA256"
+	;
+static const char CIPHERS_TLS13_DEF_NOHW[] =
+	"TLS_CHACHA20_POLY1305_SHA256"
+	":TLS_AES_128_GCM_SHA256"
+	":TLS_AES_256_GCM_SHA384"
+	;
+
+// Default elliptic-curve groups
+static const char ECDHE_GROUPS_DEF[] =
+	"X25519"
+	":P-256"
+	":P-384"
+	;
 
 struct ssl_global {
 	int conn_idx
 		, verify_cb_idx
 		, bio_con_idx;
+	uint have_aes :1; // AES hw support
 	BIO_METHOD *bio_meth;
 };
 static struct ssl_global *g;
@@ -142,6 +184,11 @@ int ffssl_init()
 	if (-1 == (g->bio_con_idx = BIO_get_ex_new_index(0, NULL, NULL, NULL, NULL)))
 		return FFSSL_ENEWIDX;
 
+	// Detect AES-GCM hardware support
+	struct ffcpuid cpu = {};
+	ffcpuid(&cpu, FFCPUID_FEATURES);
+	g->have_aes = ffcpuid_feat(&cpu, FFCPUID_AES);
+
 	BIO_METHOD *bm;
 	if (NULL == (bm = BIO_meth_new(BIO_TYPE_MEM, "aio")))
 		return FFSSL_ESYS;
@@ -168,9 +215,9 @@ void ffssl_uninit()
 int ffssl_ctx_create(SSL_CTX **pctx)
 {
 	SSL_CTX *ctx;
-	if (NULL == (ctx = SSL_CTX_new(SSLv23_method())))
+	if (NULL == (ctx = SSL_CTX_new(TLS_method())))
 		return FFSSL_ECTXNEW;
-	SSL_CTX_set_options(ctx, SSL_OP_ALL | SSL_OP_NO_SSLv2);
+	SSL_CTX_set_min_proto_version(ctx, TLS1_2_VERSION);
 	*pctx = ctx;
 	return 0;
 }
@@ -180,18 +227,17 @@ void ffssl_ctx_free(SSL_CTX *ctx) { SSL_CTX_free(ctx); }
 static void _ffssl_ctx_proto_allow(SSL_CTX *ctx, uint protos)
 {
 	if (protos == 0)
-		protos = FFSSL_PROTO_TLS1 | FFSSL_PROTO_TLS11 | FFSSL_PROTO_TLS12 | FFSSL_PROTO_TLS13;
+		protos = FFSSL_PROTO_TLS12 | FFSSL_PROTO_TLS13;
 
-	uint op = SSL_OP_NO_SSLv3;
-	static const uint no_protos[] = {
-		SSL_OP_NO_TLSv1, SSL_OP_NO_TLSv1_1, SSL_OP_NO_TLSv1_2
-	};
-	for (uint i = 0;  i != FF_COUNT(no_protos);  i++) {
-		if (!(protos & (1 << i)))
-			op |= no_protos[i];
+	uint min = TLS1_2_VERSION, max = TLS1_2_VERSION;
+	if (protos & FFSSL_PROTO_TLS13) {
+		if (!(protos & FFSSL_PROTO_TLS12))
+			min = TLS1_3_VERSION;
+		max = TLS1_3_VERSION;
 	}
 
-	SSL_CTX_set_options(ctx, op);
+	SSL_CTX_set_min_proto_version(ctx, min);
+	SSL_CTX_set_max_proto_version(ctx, max);
 }
 
 /** Set certificate on a context */
@@ -281,12 +327,23 @@ int ffssl_ctx_conf(SSL_CTX *ctx, const struct ffssl_ctx_conf *o)
 	if (!SSL_CTX_check_private_key(ctx))
 		return FFSSL_ECTX_CHECK_PKEY;
 
-	if (1 != SSL_CTX_set_cipher_list(ctx, (o->ciphers != NULL && o->ciphers[0] != '\0') ? o->ciphers : CIPHERS_DEFAULT))
+	char buf[256];
+	const char *s = o->ciphers;
+	if (s == NULL || s[0] == '\0') {
+		s = (g->have_aes) ? CIPHERS_TLS12_DEF : CIPHERS_TLS12_DEF_NOHW;
+		if (o->use_server_cipher) {
+			r = ffmem_ncopy(buf, sizeof(buf) - 1, s, ffsz_len(s) - FFS_LEN(CIPHERS_TLS12_DEF_LEGACY)); // Exclude legacy ciphers
+			buf[r] = '\0';
+			s = buf;
+		}
+	}
+	if (1 != SSL_CTX_set_cipher_list(ctx, s))
 		return FFSSL_ECTX_SET_CIPHER_LIST;
 
-	if (o->ciphers_tls13 != NULL
-		&& o->ciphers_tls13[0] != '\0'
-		&& 1 != SSL_CTX_set_ciphersuites(ctx, o->ciphers_tls13))
+	s = (o->ciphers_tls13 != NULL && o->ciphers_tls13[0] != '\0')
+		? o->ciphers_tls13
+		: ((g->have_aes) ? CIPHERS_TLS13_DEF : CIPHERS_TLS13_DEF_NOHW);
+	if (1 != SSL_CTX_set_ciphersuites(ctx, s))
 		return FFSSL_ECTX_SET_CIPHERSUITES;
 
 	if (o->use_server_cipher)
@@ -297,6 +354,9 @@ int ffssl_ctx_conf(SSL_CTX *ctx, const struct ffssl_ctx_conf *o)
 		return r;
 
 	_ffssl_ctx_proto_allow(ctx, o->allowed_protocols);
+
+	SSL_CTX_set_security_level(ctx, 2); // 112 bits of security. No short keys, no weak ciphers.
+	SSL_CTX_set1_groups_list(ctx, ECDHE_GROUPS_DEF);
 
 	if (o->verify_func != NULL) {
 		SSL_CTX_set_verify(ctx, SSL_VERIFY_PEER | SSL_VERIFY_FAIL_IF_NO_PEER_CERT, _ffssl_verify_cb);
