@@ -2,16 +2,16 @@
 
 include ../config.mk
 
-VER := 3.5.6
+VER := 4.1.0
 URL := https://github.com/openssl/openssl/releases/download/openssl-$(VER)/openssl-$(VER).tar.gz
 PKG := $(NML_3PT)/openssl/$(notdir $(URL))
-SHA1 := 3dc26853ca7683237a869d01745dae48fb63ed82
+SHA1 := 44d07584cca891b042c38478255228ac4bd379a6
 DIR := openssl-$(VER)
 LIB := libssl.$(SO)
 ifeq "$(OS)" "windows"
-	LIB := libssl-3-x64.dll
+	LIB := libssl-4-x64.dll
 else ifeq "$(SYS)" "linux"
-	LIB := libssl.so.3
+	LIB := libssl.so.4
 endif
 ifeq "$(OS)" "linux"
 	LINK_RPATH_ORIGIN_ESC := '-Wl,-rpath,\$$\$$ORIGIN'
@@ -52,18 +52,18 @@ $(LIB): $(DIR)/Makefile
 	cd $(DIR) && SOURCE_DATE_EPOCH=0 $(MAKE) LDFLAGS="$(LINK_RPATH_ORIGIN_ESC) $(LINKFLAGS_USER)" || true
 	cd $(DIR) && SOURCE_DATE_EPOCH=0 $(MAKE) LDFLAGS="$(LINK_RPATH_ORIGIN_ESC) $(LINKFLAGS_USER)" $@
 ifeq "$(OS)" "windows"
-	cd $(DIR) && $(STRIP) libcrypto-3-x64.dll libssl-3-x64.dll
-	cd $(DIR) && mv libcrypto-3-x64.dll libssl-3-x64.dll ..
+	cd $(DIR) && $(STRIP) libcrypto-4-x64.dll libssl-4-x64.dll
+	cd $(DIR) && mv libcrypto-4-x64.dll libssl-4-x64.dll ..
 else ifeq "$(SYS)" "linux"
-	cd $(DIR) && $(STRIP) libcrypto.so.3 libssl.so.3
-	cd $(DIR) && mv libcrypto.so libssl.so libcrypto.so.3 libssl.so.3 ..
+	cd $(DIR) && $(STRIP) libcrypto.so.4 libssl.so.4
+	cd $(DIR) && mv libcrypto.so libssl.so libcrypto.so.4 libssl.so.4 ..
 else ifeq "$(OS)" "apple"
 	cd $(DIR) && install_name_tool -id @loader_path/libssl.dylib libssl.dylib
 	cd $(DIR) && install_name_tool -id @loader_path/libcrypto.dylib libcrypto.dylib
-	cd $(DIR) && install_name_tool -change /usr/local/lib/libcrypto.3.dylib @loader_path/libcrypto.dylib libssl.dylib
-	cd $(DIR) && install_name_tool -change /usr/local/lib/libssl.3.dylib @loader_path/libssl.dylib libcrypto.dylib
+	cd $(DIR) && install_name_tool -change /usr/local/lib/libcrypto.4.dylib @loader_path/libcrypto.dylib libssl.dylib
+	cd $(DIR) && install_name_tool -change /usr/local/lib/libssl.4.dylib @loader_path/libssl.dylib libcrypto.dylib
 	cd $(DIR) && $(STRIP) -x libcrypto.dylib libssl.dylib
-	cd $(DIR) && mv libcrypto.dylib libssl.dylib libcrypto.3.dylib libssl.3.dylib ..
+	cd $(DIR) && mv libcrypto.dylib libssl.dylib libcrypto.4.dylib libssl.4.dylib ..
 else
 	cd $(DIR) && $(STRIP) libcrypto.$(SO) libssl.$(SO)
 	cd $(DIR) && mv libcrypto.$(SO) libssl.$(SO) ..

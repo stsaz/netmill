@@ -811,6 +811,7 @@ int ffssl_cert_create(X509 **px509, struct ffssl_cert_newinfo *info)
 {
 	int r = -1;
 	X509 *x509 = NULL;
+	X509_NAME *name = NULL;
 
 	if (NULL == (x509 = X509_new()))
 		goto end;
@@ -829,11 +830,14 @@ int ffssl_cert_create(X509 **px509, struct ffssl_cert_newinfo *info)
 	if (NULL == X509_time_adj_ex(X509_get_notAfter(x509), 0, 0, &t))
 		goto end;
 
-	X509_NAME *name = X509_get_subject_name(x509);
+	if (!(name = X509_NAME_new()))
+		goto end;
 	if (_ffssl_x509_name(name, &info->subject))
 		goto end;
+	if (!X509_set_subject_name(x509, name))
+		goto end;
 
-	X509_NAME *iss_name = name;
+	const X509_NAME *iss_name = name;
 	EVP_PKEY *iss_pk = info->pkey;
 	if (info->issuer_name != NULL) {
 		iss_name = info->issuer_name;
@@ -849,6 +853,7 @@ int ffssl_cert_create(X509 **px509, struct ffssl_cert_newinfo *info)
 end:
 	if (r != 0)
 		X509_free(x509);
+	X509_NAME_free(name);
 	return r;
 }
 

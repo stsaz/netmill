@@ -7,7 +7,7 @@ default: openssl
 
 LIB_OPENSSL := libssl.$(SO)
 ifeq "$(OS)" "windows"
-	LIB_OPENSSL := libssl-3-x64.$(SO)
+	LIB_OPENSSL := libssl-4-x64.$(SO)
 endif
 openssl: $(LIB_OPENSSL)
 $(LIB_OPENSSL):
