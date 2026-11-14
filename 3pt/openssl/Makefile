@@ -44,8 +44,23 @@ else ifeq "$(CPU)" "arm64"
 	endif
 endif
 
+# Reduce library size, keep only:
+# * Protocol:     TLS 1.2/1.3
+# * Key-exchange: ECDHE (curves: X25519, P-256, P-384)
+# * Auth:         ECDSA, RSA
+# * Encryption:   AES-GCM, CHACHA20-POLY1305 (AEAD)
+# * Hash:         SHA-256, SHA-384
+OPENSSL_NO_FLAGS := \
+	no-tls1 no-tls1_1 \
+	no-cms no-ocsp no-cmp no-http no-srp no-srtp no-quic no-dgram no-sock \
+	no-comp no-legacy no-ssl-trace no-dso no-nextprotoneg \
+	no-dh \
+	no-rc4 no-rc2 no-des no-idea no-bf no-cast no-seed \
+	no-md4 no-mdc2 no-rmd160 no-blake2 no-cmac no-siphash no-siv \
+	no-sm2 no-sm3 no-sm4 no-whirlpool no-gost
+
 $(DIR)/Makefile: | $(DIR)
-	cd $(DIR) && ./Configure $(CONFIGURE_FLAGS)
+	cd $(DIR) && ./Configure $(CONFIGURE_FLAGS) $(OPENSSL_NO_FLAGS)
 
 # build
 $(LIB): $(DIR)/Makefile
