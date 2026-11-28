@@ -16,6 +16,7 @@ NDK_VER := 25.1.8937393
 NDK_DIR := $(ANDROID_HOME)/ndk/$(NDK_VER)
 # ADB_FLAGS := -d
 
+COMPILER := clang
 CPU := amd64
 LIB_DIR_CPU := x86_64
 ifeq "$(CPU)" "arm64"
@@ -108,11 +109,9 @@ FFSYS_DIR := $(ROOT_DIR)/ffsys
 
 LIB_DIR_AMD64 := $(NETMILL)/android/netmill/libs/x86_64
 LIB_DIR_ARM64 := $(NETMILL)/android/netmill/libs/arm64-v8a
-LIB_DIR_ARM := $(NETMILL)/android/netmill/libs/armeabi-v7a
 LIB_DIR := $(NETMILL)/android/netmill/libs/$(LIB_DIR_CPU)
-ifeq "$(TARGETS)" ""
-override TARGETS := $(LIB_DIR)/libnetmill.so
-endif
+TARGETS := $(LIB_DIR)/libnetmill.so
+
 libs:
 	mkdir -p $(LIB_DIR)
 	$(SUBMAKE) strip-debug

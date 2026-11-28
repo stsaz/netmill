@@ -29,19 +29,32 @@ $(DIR): $(PKG)
 	$(UNTAR_GZ) $<
 
 # configure
-CONFIGURE_FLAGS:=
+CONFIGURE_FLAGS :=
+ifneq "$(OS)" "apple"
+	CONFIGURE_FLAGS := CC=clang
+endif
 ifeq "$(CPU)" "amd64"
 	ifeq "$(SYS)" "android"
 		CONFIGURE_FLAGS := android-x86_64
 	else ifeq "$(OS)" "windows"
-		CONFIGURE_FLAGS := mingw64 --cross-compile-prefix=x86_64-w64-mingw32-
+		CONFIGURE_FLAGS := mingw64 \
+			CC="clang -target x86_64-w64-mingw32" \
+			WINDRES=llvm-windres
 	endif
 else ifeq "$(CPU)" "arm64"
 	ifeq "$(SYS)" "android"
 		CONFIGURE_FLAGS := android-arm64
 	else ifeq "$(OS)" "linux"
-		CONFIGURE_FLAGS := linux-aarch64 --cross-compile-prefix=aarch64-linux-gnu-
+		CONFIGURE_FLAGS := linux-aarch64 \
+			CC="clang -target aarch64-linux-gnu"
 	endif
+endif
+
+ifneq "$(OS)" "apple"
+	CONFIGURE_FLAGS += \
+		AR=llvm-ar \
+		RANLIB=llvm-ranlib \
+		LDFLAGS="-fuse-ld=lld"
 endif
 
 # Reduce library size, keep only:

@@ -274,7 +274,7 @@ netmill if
 
 ## Build
 
-[Build Instructions](BUILDING.md)
+[Build Instructions](doc/BUILDING.md)
 
 
 ## Install

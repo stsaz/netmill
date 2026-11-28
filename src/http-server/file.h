@@ -3,6 +3,7 @@
 
 #include <http-server/conn.h>
 #include <ffsys/kcall.h>
+#include <ffsys/path.h>
 #include <ffbase/conf.h>
 #include <ffbase/map.h>
 

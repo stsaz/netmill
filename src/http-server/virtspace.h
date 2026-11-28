@@ -26,6 +26,8 @@ int nml_http_virtspace_init(struct nml_http_server_conf *conf, const struct nml_
 		if (ffmap_add_hash(m, hash, (void*)d))
 			return -1;
 	}
+
+	dbglog("virtspace: %L paths", m->len);
 	return 0;
 }
 

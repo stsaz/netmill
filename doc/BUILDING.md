@@ -64,3 +64,11 @@ cd netmill
 ## Step 3. Use
 
 `netmill-0` is the application directory.
+
+
+## Options
+
+- `DEBUG=1`
+- `ASAN=1`
+- `NML_MOD_SSL=0`
+- `NML_MOD_FW=0`

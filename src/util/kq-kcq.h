@@ -41,8 +41,9 @@ static void _zzkqkcq_onsignal(struct zzkq_kcq *kk)
 {
 	ffkq_post_consume(kk->kcq.kq, kk->kcq.kqpost);
 	ffuint r = ffkcallq_process_cq(kk->kcq.cq);
-	if (r)
+	if (r) {
 		dbglog("kcall: processed %u completion events", r);
+	}
 	if (kk->polling_mode)
 		ffkq_post(kk->kcq.kq, kk->kcq.kqpost, &kk->kev);
 }

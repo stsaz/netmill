@@ -27,7 +27,7 @@ static int sksv_auth_process(nml_socks_sv_conn *c)
 		SKSV_SYSWARN(c, "no memory");
 		return NMLR_ERR;
 	}
-	char *p = c->resp.buf.ptr;
+	u_char *p = c->resp.buf.ptr;
 	*p++ = 5;
 	*p++ = (!c->auth_err) ? SOCKS5_AUTH_NONE : SOCKS5_AUTH_NOMATCH;
 

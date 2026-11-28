@@ -3,7 +3,7 @@
 %.o: $(NETMILL)/src/core/%.c
 	$(C) $(CFLAGS) $< -o $@
 
-core.$(SO): core.o \
+libnetmill.$(SO): core.o \
 		cache.o \
 		tcp-listener.o \
 		udp-listener.o \

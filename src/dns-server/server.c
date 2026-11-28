@@ -79,8 +79,8 @@ int nml_dns_server_conf(nml_dns_server *s, struct nml_dns_server_conf *conf)
 		return -1;
 
 	s->conf = conf;
-	if (!s->conf.server.conn_id_counter)
-		s->conf.server.conn_id_counter = &s->conn_id;
+	if (!s->conf->server.conn_id_counter)
+		s->conf->server.conn_id_counter = &s->conn_id;
 
 	s->wrk = s->conf->server.wif->create(&s->conf->core);
 

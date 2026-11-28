@@ -5,15 +5,13 @@ NETMILL := $(ROOT_DIR)/netmill
 FFBASE := $(ROOT_DIR)/ffbase
 FFSYS := $(ROOT_DIR)/ffsys
 
+COMPILER := clang
 include $(FFBASE)/conf.mk
 
 EXE := netmill$(DOTEXE)
 APP_DIR := netmill-0
 
-CFLAGS := -std=c99
-ifeq "$(SYS)" "android"
-	CFLAGS := -std=c11
-endif
+CFLAGS := -std=c11
 CFLAGS += -Wall -Wextra -Wno-unused-parameter -Wno-sign-compare -Wno-multichar
 ifeq "$(COMPILER)" "gcc"
 	CFLAGS += -Wno-nonnull -Wno-array-bounds -Wno-stringop-overflow
@@ -57,12 +55,18 @@ endif
 include $(NETMILL)/src/core/Makefile
 include $(NETMILL)/src/dns-server/Makefile
 include $(NETMILL)/src/exe/Makefile
-include $(NETMILL)/src/firewall/Makefile
 include $(NETMILL)/src/gzip/Makefile
 include $(NETMILL)/src/http-client/Makefile
 include $(NETMILL)/src/http-server/Makefile
 include $(NETMILL)/src/socks-server/Makefile
+
+ifneq "$(NML_MOD_SSL)" "0"
 include $(NETMILL)/src/ssl/Makefile
+endif
+
+ifneq "$(NML_MOD_FW)" "0"
+include $(NETMILL)/src/firewall/Makefile
+endif
 
 
 MODS += if.$(SO)
@@ -78,7 +82,7 @@ if.$(SO): nif.o
 
 
 ifeq "$(TARGETS)" ""
-override TARGETS := core.$(SO) $(EXE) $(MODS)
+override TARGETS := libnetmill.$(SO) $(EXE) $(MODS)
 endif
 build: $(TARGETS) $(MODS_BPF)
 
@@ -91,11 +95,11 @@ strip-debug: $(addsuffix .debug,$(TARGETS))
 
 app:
 	mkdir -p $(APP_DIR)
-	cp -ru $(EXE) core.$(SO) \
-		$(NETMILL)/content-types.conf \
+	cp -ru $(EXE) libnetmill.$(SO) \
+		$(NETMILL)/res/content-types.conf \
 		$(NETMILL)/README.md \
 		$(NETMILL)/LICENSE \
-		$(NETMILL)/www \
+		$(NETMILL)/res/www \
 		$(APP_DIR)
 
 	mkdir -p $(APP_DIR)/ops

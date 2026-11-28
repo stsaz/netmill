@@ -1,125 +1,89 @@
 #!/bin/bash
-
 # netmill: cross-build on Linux for Android
 
-# ANDROID_HOME=
-# ANDROID_CLT_URL=
-# ANDROID_BT_VER=
-# ANDROID_PF_VER=
-# ANDROID_NDK_VER=
-# GRADLE_DIR=
-# CPU=
+ANDROID_HOME="${ANDROID_HOME:-$HOME/Android}"
+ANDROID_CLT_VER="${ANDROID_CLT_VER:-14742923}"
+ANDROID_BT_VER="${ANDROID_BT_VER:-35.0.0}"
+ANDROID_PF_VER="${ANDROID_PF_VER:-33}"
+ANDROID_NDK_VER="${ANDROID_NDK_VER:-29.0.14206865}"
+GRADLE_DIR="${GRADLE_DIR:-$HOME/.gradle}"
+CPU="${CPU:-arm64}"
+# APK_KEY_PASS=
+JOBS=${JOBS:-$(nproc)}
+ARGS=${@@Q}
+
 IMAGE_NAME=netmill-android-builder
 CONTAINER_NAME=netmill_android_build
-ARGS=${@@Q}
 
 set -xe
 
-if ! test -d "../netmill" ; then
-	exit 1
-fi
-NML_DIR=$(pwd)
+NML_DIR="$(dirname "$0")"
 
-if test -z "$ANDROID_HOME" ; then
-	exit 1
-elif ! test -d "$ANDROID_HOME/cmdline-tools" ; then
-	# Download and unpack Android tools
-	mkdir -p /tmp/android-dl
-	cd /tmp/android-dl
-	if test -z "$ANDROID_CLT_URL" ; then
-		exit 1
-	fi
-	wget $ANDROID_CLT_URL
-
-	cd $ANDROID_HOME
-	mkdir cmdline-tools
-	cd cmdline-tools
-	fcom unpack /tmp/android-dl/commandlinetools*
-	mv cmdline-tools latest
-	cd $NML_DIR
+if [[ ! -d "$ANDROID_HOME/cmdline-tools" ]]; then
+	# Download and unpack Android command-line tools
+	mkdir -p $ANDROID_HOME/cmdline-tools
+	curl -fsSL -o /tmp/clt.zip \
+		"https://dl.google.com/android/repository/commandlinetools-linux-${ANDROID_CLT_VER}_latest.zip"
+	unzip -q /tmp/clt.zip -d $ANDROID_HOME/cmdline-tools
+	mv $ANDROID_HOME/cmdline-tools/cmdline-tools $ANDROID_HOME/cmdline-tools/latest
+	rm /tmp/clt.zip
 fi
 
-if ! test -d "$ANDROID_HOME/platforms/android-$ANDROID_PF_VER" ; then
+if [[ ! -d "$ANDROID_HOME/platforms/android-$ANDROID_PF_VER" ]]; then
 	# Download and install Android SDK
-	cd $ANDROID_HOME/cmdline-tools/latest/bin
-	./sdkmanager --list
-	if test -z "$ANDROID_PF_VER" ; then
-		exit 1
-	elif test -z "$ANDROID_BT_VER" ; then
-		exit 1
-	elif test -z "$ANDROID_NDK_VER" ; then
-		exit 1
-	fi
-	./sdkmanager \
+	# $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --list
+	$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager \
 	 "platform-tools" \
 	 "platforms;android-$ANDROID_PF_VER" \
 	 "build-tools;$ANDROID_BT_VER" \
 	 "ndk;$ANDROID_NDK_VER"
-	cd $NML_DIR
 fi
 
 if ! podman container exists $CONTAINER_NAME ; then
 	if ! podman image exists $IMAGE_NAME ; then
-
 		# Create builder image
-		cat <<EOF | podman build -t $IMAGE_NAME -f - .
-FROM debian:bookworm-slim
-RUN apt update && \
- apt install -y \
-  make
-RUN apt install -y \
- perl \
- zstd zip unzip p7zip \
- cmake patch dos2unix curl
-RUN apt install -y \
- openjdk-17-jdk
-EOF
-	fi
-
-	if test -z "$GRADLE_DIR" ; then
-		exit 1
+		podman build -t $IMAGE_NAME -f "$NML_DIR/builder/Dockerfile.android-local" .
 	fi
 
 	# Create builder container
 	podman create --attach --tty \
-	 -v `pwd`/..:/src \
-	 -v $ANDROID_HOME:/Android \
-	 -v $GRADLE_DIR:/root/.gradle \
-	 -w /src/netmill \
+	 -v "$(pwd)":/build:Z \
+	 -v "$NML_DIR/..":/src:Z \
+	 -v $ANDROID_HOME:/Android:ro \
+	 -v $GRADLE_DIR:/root/.gradle:Z \
+	 -e ANDROID_HOME=/Android \
+	 -e ANDROID_BT_VER=$ANDROID_BT_VER \
+	 -e ANDROID_NDK_ROOT=/Android/ndk/$ANDROID_NDK_VER \
+	 --workdir /build \
 	 --name $CONTAINER_NAME \
 	 $IMAGE_NAME \
-	 bash ./build_android.sh
+	 sleep 3600
 fi
 
 if ! podman container top $CONTAINER_NAME ; then
-	cat >build_android.sh <<EOF
-sleep 600
-EOF
 	# Start container in background
 	podman start --attach $CONTAINER_NAME &
-	sleep .5
 	while ! podman container top $CONTAINER_NAME ; do
 		sleep .5
 	done
 fi
 
 # Prepare build script
-cat >build_android.sh <<EOF
+
+cat >build.sh <<EOF
 set -xe
 
-export ANDROID_HOME=/Android
+export PATH=\$ANDROID_NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/bin:\$PATH
 mkdir -p _android-$CPU
-make -j8 \
+make -j$JOBS \
  -C _android-$CPU \
- -f ../android/Makefile \
- -I ../android \
- ROOT_DIR=../.. \
- NDK_VER=$ANDROID_NDK_VER \
+ -f /src/netmill/android/Makefile \
+ -I /src/netmill/android \
+ ROOT_DIR=/src \
  CPU=$CPU \
- A_API=26 \
  $ARGS
 EOF
 
 # Build inside the container
-podman exec $CONTAINER_NAME \
- bash ./build_android.sh
+podman exec -e APK_KEY_PASS="$APK_KEY_PASS" $CONTAINER_NAME \
+ bash build.sh
