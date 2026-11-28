@@ -87,8 +87,9 @@ struct nml_http_sv_conn {
 
 	struct {
 		range16 full, line, method, url, path, querystr, headers, host, if_modified_since, accept_encoding,
-			user_agent;
+			user_agent, cookie, content_type;
 		ffstr unescaped_path;
+		uint64 content_length;
 	} req;
 
 	void *proxy;
@@ -149,9 +150,10 @@ struct nml_http_sv_conn {
 	uint chain_reset :1;
 
 	uint ssl_handshake_logged :1;
-	uint req_method_head :1;
-	uint req_complete :1;
-	uint req_no_chunked :1;
+	uint req_method_head :1; // Request method is 'HEAD'
+	uint req_complete :1; // Request headers are complete. Always 0 for CONNECT requests.
+	uint req_body :1; // Request contains body (`req.content_length`)
+	uint req_no_chunked :1; // Client doesn't support 'chunked' response
 	uint recv_fin :1; // Received FIN from client
 
 	uint gzip_hdr :1;

@@ -60,9 +60,38 @@ test_interrupt_pid__filename() {
 	rm $filename
 }
 
+test_http_pipelined1() {
+	echo '### 2 pipelined requests with 404 response'
+	cat <<EOF | nc 127.0.0.1 8080
+GET /404-1 HTTP/1.1
+Host: localhost:8080
+
+GET /404-2 HTTP/1.1
+Host: localhost:8080
+Connection: close
+
+EOF
+}
+
+test_http_pipelined2() {
+	echo '### 2 pipelined requests, 1st with a body'
+	cat <<EOF | nc 127.0.0.1 8080
+POST /405 HTTP/1.1
+Host: localhost:8080
+Content-Length: 5
+
+1234
+GET /test HTTP/1.1
+Host: localhost:8080
+Connection: close
+
+EOF
+}
+
 test_http_local() {
 	# (re)start local file server
 	test_kill_pid__filename nml.pid
+	echo test >test
 	./netmill http  listen 8080  www . &
 	echo $! >nml.pid
 	sleep .5
@@ -79,20 +108,10 @@ test_http_local() {
 	./netmill req "127.0.0.1:8080/" -o nmltest/hs-dir.html
 	cat nmltest/hs-dir.html
 
-	echo '### 2 pipelined requests with 404 response'
-
-	cat <<EOF | nc 127.0.0.1 8080
-GET /404-1 HTTP/1.1
-Host: localhost:8080
-
-GET /404-2 HTTP/1.1
-Host: localhost:8080
-Connection: close
-
-EOF
+	test_http_pipelined1
+	test_http_pipelined2
 
 	echo '### Bad request'
-
 cat <<EOF | nc 127.0.0.1 8080
 bad request
 

@@ -18,7 +18,8 @@ static void hs_req_close(nml_http_sv_conn *c)
 {
 	if (c->chain_reset) {
 		// preserve pipelined data
-		ffstr_erase_left((ffstr*)&c->recv.req, c->req.full.len);
+		uint n_body = ffmin(c->recv.req.len - c->req.full.len, c->req.content_length);
+		ffstr_erase_left((ffstr*)&c->recv.req, c->req.full.len + n_body);
 		c->req_unprocessed_data = !!c->recv.req.len;
 	} else {
 		ffvec_free(&c->recv.req);
@@ -123,6 +124,34 @@ static int hs_req_parse(nml_http_sv_conn *c)
 					ka = 1;
 				else if (ffstr_ieqcz(&val, "close"))
 					ka = -1;
+
+			} else if (ffstr_ieqcz(&name, "Content-Length")) {
+				if (c->req_body) {
+					HS_WARN(c, "duplicate Content-Length");
+					goto err;
+				}
+				if (!ffstr_to_uint64(&val, &c->req.content_length)) {
+					HS_WARN(c, "bad Content-Length");
+					goto err;
+				}
+				c->req_body = 1;
+
+			} else if (ffstr_ieqcz(&name, "Content-Type")) {
+				range16_set(&c->req.content_type, val.ptr - buf, val.len);
+
+			} else if (ffstr_ieqcz(&name, "Cookie")) {
+				if (c->req.cookie.len) {
+					HS_WARN(c, "duplicate Cookie");
+					goto err;
+				}
+				range16_set(&c->req.cookie, val.ptr - buf, val.len);
+			}
+			break;
+
+		case 'T':
+			if (ffstr_ieqcz(&name, "Transfer-Encoding")) {
+				HS_WARN(c, "Transfer-Encoding not supported");
+				goto err;
 			}
 			break;
 
@@ -185,6 +214,10 @@ static int hs_req_parse(nml_http_sv_conn *c)
 	c->req.unescaped_path.len = r;
 
 	c->req_complete = !ffstr_eqz(&method, "CONNECT");
+	if (ffstr_eqz(&method, "CONNECT") && c->req.content_length) {
+		HS_WARN(c, "Content-Length in CONNECT request");
+		goto err;
+	}
 
 	if (ff_unlikely(c->log_level >= NML_LOG_DEBUG)) {
 		fftime t_end = fftime_monotonic();

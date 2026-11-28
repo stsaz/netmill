@@ -21,6 +21,11 @@ static int hs_keepalive_process(nml_http_sv_conn *c)
 	if (!c->resp_connection_keepalive)
 		return NMLR_FIN;
 
+	if (c->recv.transferred < c->req.full.len + c->req.content_length) {
+		HS_DEBUG(c, "Request body incomplete");
+		return NMLR_FIN;
+	}
+
 	c->keep_alive_n++;
 	if (c->keep_alive_n == c->conf->max_keep_alive_reqs)
 		return NMLR_FIN;
